@@ -126,3 +126,7 @@ html,body{max-width:100%;overflow-x:hidden}
   .chart{height:260px}
   th,td{padding:8px 9px}
 }
+
+.feed-chip{font-size:12px;font-weight:700;color:var(--brand);background:var(--info-bg);padding:4px 10px;border-radius:99px;white-space:nowrap}
+.feed-chip:empty{display:none}
+.ibox.feed{margin:0 0 14px}

@@ -20,6 +20,20 @@
   };
   window.App = App;
 
+  // Até quando o app foi alimentado: data de exportação dos relatórios importados (do nome do arquivo)
+  // e a data do último lançamento que existe nos dados.
+  function feedInfo() {
+    const S = App.state, raw = S.raw;
+    const imps = (S.meta && S.meta.imports) || [];
+    const last = (rows, f) => rows.reduce((m, r) => (r[f] && r[f] > m ? r[f] : m), '');
+    const lastNeg = last(raw.neg, 'd'), lastMov = last(raw.mov, 'd');
+    const exp = imps.filter((i) => i.asOf && ['negociacao', 'movimentacao', 'posicao'].includes(i.kind)).map((i) => i.asOf);
+    if (raw.pos && raw.pos.asOf) exp.push(raw.pos.asOf);
+    const until = exp.sort().pop() || [lastNeg, lastMov].sort().pop() || '';
+    const lastAt = imps.length ? imps[imps.length - 1].at : null;
+    return { until, lastNeg, lastMov, lastAt };
+  }
+  App.feedInfo = feedInfo;
   const hasData = () => (App.state.raw.neg.length + App.state.raw.mov.length) > 0;
 
   // ---------- toast ----------
@@ -67,6 +81,8 @@
   function drawSync() {
     const el = $('#syncStatus'); if (!el) return;
     el.textContent = Google.signedIn() ? '☁ Drive: ' + (App.driveMsg || 'conectado') : 'Dados só neste navegador';
+    const fe = $('#feedStatus');
+    if (fe) { const f = hasData() ? feedInfo() : null; fe.textContent = f && f.until ? 'B3 até ' + dBR(f.until) : ''; fe.title = f ? 'Último relatório importado exportado em ' + dBR(f.until) + '. No próximo download peça a partir dessa data.' : ''; }
   }
 
   // ---------- gráficos ----------
@@ -155,7 +171,9 @@
 
     const top = App.ins.filter((i) => i.level === 'warn' || i.level === 'info').slice(0, 3);
     const upc = M.upcoming.filter((u) => u.d >= M.today).slice(0, 8);
+    const fi = feedInfo();
     return '<div class="h-row"><div><h1>Resumo</h1><div class="sub">Posição de ' + dBR(M.today) + ' · ' + M.current.length + ' ativos em carteira' + (M.nGaps ? ' · ' + M.nGaps + ' ajustes de histórico' : '') + '</div></div></div>' +
+      '<div class="ibox feed"><b>📅 Alimentado com dados da B3 até ' + dBR(fi.until) + '.</b> No próximo download, peça os relatórios <b>a partir de ' + dBR(fi.until) + '</b> — pode repetir esse dia: o app não duplica o que já entrou e completa o que chegou depois.</div>' +
       '<div class="grid kpis">' + k.join('') + '</div>' +
       '<div class="grid g2"><div class="card"><h2>Evolução da renda variável</h2><p class="note">' + (hasVal ? 'Valor de mercado calculado com a série de preços do StatusInvest (quando disponível; antes disso usa o custo).' : 'Sem cotações históricas: mostrando só o custo acumulado das ações/fundos (renda fixa fica de fora porque a B3 não informa todas as aplicações). Sincronize o StatusInvest em Ajustes para ver o valor de mercado ao longo do tempo.') + '</p>' + evo + '</div>' +
       '<div class="card"><h2>Onde está o dinheiro</h2><p class="note">Por classe de ativo, a valor de mercado.</p>' + aloc + '</div></div>' +
@@ -339,12 +357,12 @@
     const cust = adj.aliases || [];
     return '<div class="h-row"><div><h1>Ajustes</h1><div class="sub">Dados, Google Drive, cotações, taxas e correções.</div></div></div>' +
 
-      '<div class="card"><h2>1. Dados importados da B3</h2><p class="note">Arraste novos arquivos a qualquer momento: o app soma ao que já existe sem duplicar (Posição e Proventos substituem os anteriores).</p>' +
+      '<div class="card"><h2>1. Dados importados da B3</h2>' + (hasData() ? (() => { const fi = feedInfo(); return '<div class="ibox feed"><b>📅 Alimentado até ' + dBR(fi.until) + '</b>' + (fi.lastAt ? ' (última importação em ' + new Date(fi.lastAt).toLocaleString('pt-BR') + ')' : '') + '.<br>Último lançamento nos dados: negociação ' + (dBR(fi.lastNeg) || '—') + ' · movimentação ' + (dBR(fi.lastMov) || '—') + '.<br><b>No próximo download, escolha o período a partir de ' + dBR(fi.until) + '.</b> Repetir esse dia é seguro: linhas iguais não são duplicadas.</div>'; })() : '') + '<p class="note">Arraste novos arquivos a qualquer momento: o app soma ao que já existe sem duplicar (Posição e Proventos substituem os anteriores).</p>' +
       '<div class="drop" id="drop" style="padding:16px"><button class="btn primary" data-act="pick-files">Escolher planilhas (.xlsx)</button> <span class="sub">ou solte aqui</span></div>' +
       '<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Relatório</th><th>Linhas</th><th>Período</th></tr></thead><tbody>' +
       '<tr><td>Negociação</td><td>' + raw.neg.length + '</td><td>' + range(raw.neg, 'd') + '</td></tr><tr><td>Movimentação</td><td>' + raw.mov.length + '</td><td>' + range(raw.mov, 'd') + '</td></tr>' +
       '<tr><td>Posição</td><td>' + (raw.pos ? raw.pos.acoes.length + raw.pos.fundos.length + raw.pos.emprestimos.length + raw.pos.rf.length + ' ativos' : 0) + '</td><td>' + (raw.pos ? 'em ' + dBR(raw.pos.asOf) : '—') + '</td></tr><tr><td>Proventos a receber</td><td>' + (raw.eventos || []).length + '</td><td>' + range(raw.eventos || [], 'pay') + '</td></tr></tbody></table></div>' +
-      (imp.length ? '<details><summary>Histórico de importações (' + imp.length + ')</summary><div class="sub">' + imp.slice().reverse().slice(0, 15).map((i) => esc(new Date(i.at).toLocaleString('pt-BR')) + ' — ' + esc(i.kind) + ': ' + i.added + ' linhas novas de ' + i.total + ' (' + esc(i.fileName) + ')').join('<br>') + '</div></details>' : '') + '</div>' +
+      (imp.length ? '<details><summary>Histórico de importações (' + imp.length + ')</summary><div class="sub">' + imp.slice().reverse().slice(0, 15).map((i) => esc(new Date(i.at).toLocaleString('pt-BR')) + ' — ' + esc(i.kind) + (i.asOf ? ' (exportado em ' + dBR(i.asOf) + ')' : '') + ': ' + i.added + ' linhas novas de ' + i.total + ' (' + esc(i.fileName) + ')').join('<br>') + '</div></details>' : '') + '</div>' +
 
       '<div class="card sec" style="margin-top:14px"><h2>2. Google e Drive</h2>' +
       (signed ? '<p class="note">Conectado' + (Google.user ? ' como <b>' + esc(Google.user.email) + '</b>' : '') + '. O app guarda os dados na pasta <b>Controle de Investimentos</b> do seu Drive (e as planilhas originais da B3 em <i>Importações B3</i>). Só enxerga o que ele mesmo criou.</p><div class="form-row"><button class="btn" data-act="push-now">Salvar no Drive agora</button><button class="btn" data-act="pull-now">Carregar do Drive</button>' + (DriveSync.meta().folderLink ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(DriveSync.meta().folderLink) + '">Abrir pasta no Drive ↗</a>' : '') + '</div>' : '<p class="note">Entre com o Google para guardar tudo no seu Drive (pasta própria, organizada) e abrir em qualquer aparelho.</p><button class="btn primary" data-act="login">Entrar com Google</button>') +
@@ -413,7 +431,7 @@
         else if (r.kind === 'eventos') { S.raw.eventos = r.data; added = total = r.data.length; }
         else { if (!S.raw.pos || r.asOf >= S.raw.pos.asOf) S.raw.pos = r.data; added = total = 1; }
         S.meta = S.meta || { imports: [] }; S.meta.imports = S.meta.imports || [];
-        S.meta.imports.push({ kind: r.kind, fileName: f.name, at: new Date().toISOString(), added, total });
+        S.meta.imports.push({ kind: r.kind, fileName: f.name, at: new Date().toISOString(), added, total, asOf: r.asOf });
         msgs.push(({ negociacao: 'Negociação', movimentacao: 'Movimentação', posicao: 'Posição', eventos: 'Proventos' }[r.kind]) + ': ' + (r.kind === 'posicao' ? 'atualizada' : added + ' linhas novas'));
         if (Google.signedIn()) DriveSync.archiveFile(f).catch((e) => toast('Não consegui arquivar ' + f.name + ' no Drive: ' + e.message));
       } catch (e) { msgs.push('⚠ ' + f.name + ': ' + e.message); }
