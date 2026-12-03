@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meus Investimentos</title>
+<meta name="theme-color" content="#14171c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--brand)"/><path d="M7 22l6-7 4 4 8-10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Meus Investimentos</span></div>
+    <nav id="tabs" class="tabs" role="tablist"></nav>
+    <div class="top-actions">
+      <span id="syncStatus" class="sync"></span>
+      <button class="btn ghost" data-act="pick-files" title="Importar planilhas da B3">⬆ Importar</button>
+      <span id="authBox"></span>
+    </div>
+  </div>
+</header>
+<main id="view" class="wrap" aria-live="polite"></main>
+<aside id="drawer" class="drawer" hidden></aside>
+<div id="toast" class="toast" hidden></div>
+<input id="fileInput" type="file" accept=".xlsx,.xls" multiple hidden>
+<script src="js/parse.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/market.js"></script>
+<script src="js/store.js"></script>
+<script src="js/insights.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

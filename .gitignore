@@ -1,0 +1,6 @@
+# dados pessoais e ferramentas de teste local — nunca versionar
+testdata/
+*.xlsx
+test.html
+test-ui.html
+.claude/
